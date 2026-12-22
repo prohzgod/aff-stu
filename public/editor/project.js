@@ -2,6 +2,7 @@
 
 import { getClip } from "./local-clips.js";
 import { totalDuration, validateTimeline } from "./timeline.js";
+import { wordsToLines } from "./subtitles.js";
 
 export function readLocalProject(productId) {
   try {
@@ -15,6 +16,34 @@ export function readLocalProject(productId) {
 
 export function projectSummary(project) {
   return { count: project.segments.length, seconds: totalDuration(project.segments), problems: validateTimeline(project.segments) };
+}
+
+// Các nhóm thiết lập kế thừa từ cài đặt kênh (docs/spec/studio.md mục 8.1).
+export const CHANNEL_GROUPS = ["voice", "subs", "cta"];
+
+// Nhóm đã sửa riêng của một dự án đã lưu. Bản lưu cũ không có `custom`: coi như đã sửa cả ba, để không đổi video của người dùng.
+export function customGroups(saved) {
+  if (!saved) return [];
+  if (Array.isArray(saved.custom)) return CHANNEL_GROUPS.filter((g) => saved.custom.includes(g));
+  return CHANNEL_GROUPS.filter((g) => g !== "voice" || saved.voiceover); // lưu trước khi có lồng tiếng: chưa chọn giọng
+}
+
+// Trả dự án với các nhóm chưa sửa riêng lấy theo cài đặt kênh. channel null (không tải được) thì giữ nguyên.
+export function applyChannel(project, channel) {
+  if (!channel) return project;
+  const custom = customGroups(project);
+  const out = { ...project };
+  if (!custom.includes("voice") && project.voiceover) {
+    out.voiceover = { ...project.voiceover, voiceId: channel.voiceId, speed: channel.voiceSpeed, clipVolume: channel.clipVolume };
+  }
+  if (!custom.includes("subs") && project.subtitles && project.subtitles.style !== channel.subtitleStyle) {
+    const lines = Array.isArray(project.subtitles.lines) ? project.subtitles.lines : [];
+    out.subtitles = { ...project.subtitles, style: channel.subtitleStyle, lines: wordsToLines(lines.flatMap((l) => l.words || []), channel.subtitleStyle) };
+  }
+  if (!custom.includes("cta") && project.overlays?.cta) {
+    out.overlays = { ...project.overlays, cta: { ...project.overlays.cta, text: channel.cta } };
+  }
+  return out;
 }
 
 // Tải file của từng đoạn: clip nhập từ máy lấy trong IndexedDB, file sản phẩm lấy lại từ kho.

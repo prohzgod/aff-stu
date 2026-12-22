@@ -1,7 +1,7 @@
 // POST /api/products/:id/generate: sinh gói đăng bài (AI nếu đã cấu hình, không thì mẫu dựng sẵn) và lưu lại.
 // GET  /api/products/:id/generate: trả prompt để dán vào Claude/Gemini chat (chế độ thủ công).
 import { json, isValidId, isExpired, retentionDays } from "../../../../lib/util.js";
-import { getProduct, savePackage } from "../../../../lib/store.js";
+import { getProduct, savePackage, getChannel } from "../../../../lib/store.js";
 import { generatePackage, buildManualPrompt } from "../../../../lib/generate.js";
 
 const MAX_TEXT = 500;
@@ -17,11 +17,13 @@ async function loadProduct(env, id) {
 export async function onRequestGet({ request, env, params }) {
   const product = await loadProduct(env, params.id);
   if (!product) return notFound();
+  const channel = await getChannel(env.BUCKET);
   const query = new URL(request.url).searchParams;
   const prompt = buildManualPrompt(product, {
-    tone: text(query.get("tone")) || undefined,
+    tone: text(query.get("tone")) || channel.tone,
     notes: text(query.get("notes")),
-    faceless: query.get("faceless") !== "false",
+    faceless: query.has("faceless") ? query.get("faceless") !== "false" : channel.faceless,
+    about: channel.about,
   });
   return json({ prompt });
 }
@@ -43,10 +45,14 @@ export async function onRequestPost({ request, env, params }) {
   const product = await loadProduct(env, params.id);
   if (!product) return notFound();
 
+  // Không gửi tone/faceless thì theo cài đặt kênh; mô tả và hashtag của kênh luôn được áp.
+  const channel = await getChannel(env.BUCKET);
   const pkg = await generatePackage(product, {
-    tone: text(options.tone) || undefined,
+    tone: text(options.tone) || channel.tone,
     notes: text(options.notes),
-    faceless: typeof options.faceless === "boolean" ? options.faceless : true,
+    faceless: typeof options.faceless === "boolean" ? options.faceless : channel.faceless,
+    about: channel.about,
+    channelTags: channel.hashtags,
   }, env, (...args) => fetch(...args));
   await savePackage(env.BUCKET, product, pkg);
   return json({ package: pkg });

@@ -35,7 +35,7 @@ Clip/ảnh đầu vào (File từ máy, hoặc media trên R2)
 |---|---|---|
 | Chữ hook | `hooks[].onScreen` (chọn 1) | 0–3s, giữa-trên, chữ to viền đen |
 | Sticker giá | `price.current`, `price.discount` | "Chỉ 217K · -43%", hiện ở đoạn ảnh giá hoặc 3s cuối |
-| CTA | cố định / `script` nhịp cuối | "Bấm giỏ hàng 🛒" 2–3s cuối |
+| CTA | cài đặt kênh | "Bấm giỏ hàng 🛒" 2–3s cuối |
 | Watermark | brand kit (logo hoặc @kênh) | góc trên-trái, opacity 70%, suốt video |
 | Phụ đề | `/api/transcribe`, hoặc mốc câu của giọng đọc AI | xem 9.5, 9.12 |
 
@@ -92,6 +92,7 @@ Clip `local:` không có trên máy khác → editor hiện "Thiếu clip, chọ
 
 **Như đã dựng (16/11/2026):** `edit.json` lưu `{segments, useWatermark, overlays: {hook, price, cta}, subtitles: {enabled, style, sig, lines}, updatedAt}`; mỗi đoạn có `sourceId` và `r2Key` (thay cho chuỗi `source`), ảnh bìa là một đoạn `image` có `isCover`. Bản mới hơn (theo `updatedAt`) thắng.
 Từ phase 8.6 có thêm `voiceover: {enabled, text, voiceId, speed, clipVolume: "keep"|"low"|"off", sourceId, duration, cues: [{start, end, text}]}`; `sourceId` trỏ tới file WAV trong IndexedDB của thiết bị đã tạo.
+Từ phase 8.7 có thêm `custom`: mảng con của `["voice", "subs", "cta"]`, các nhóm đã sửa riêng trong dự án này (xem `studio.md` mục 8.1). Thiếu trường này thì coi như cả ba.
 
 ### 9.11 Dựng hàng loạt (`#/batch`)
 Liệt kê các sản phẩm đã có dự án dựng và đủ file clip trên thiết bị này. Chọn sản phẩm, chọn thiết lập chung (watermark, chữ hook, sticker giá, lời kêu gọi: giữ/bật/tắt; phụ đề: giữ/tắt/bật theo một kiểu), rồi xuất lần lượt từng video và lưu thẳng lên kho (kèm `subs.srt` nếu có phụ đề). Nội dung chữ vẫn là của từng sản phẩm. Một video lỗi không làm dừng cả lô.
@@ -103,7 +104,7 @@ CIT Voice Studio là phần mềm TTS tiếng Việt chạy offline trên laptop
 - Địa chỉ CIT mặc định `http://127.0.0.1:8001`, đổi được trong khối Lồng tiếng (nhớ trên thiết bị).
 - Khối **"Lồng tiếng AI"** trong trình dựng:
   1. Gọi `GET /health`: không kết nối được → báo "Chưa kết nối được CIT Voice Studio…" kèm cách xử lý; `status` khác `ok` → "CIT đang tải mô hình"; `languages` khác rỗng và không có `vi` → "Mô hình đang chọn trong CIT không đọc được tiếng Việt".
-  2. `GET /voices` → ô chọn giọng (giọng đầu danh sách là mặc định). Tốc độ đọc 0,8–1,3.
+  2. `GET /voices` → ô chọn giọng. Tốc độ đọc 0,8–1,3. Giọng và tốc độ lấy từ cài đặt kênh (`studio.md` mục 8.1); kênh chưa chọn giọng, hoặc CIT không có giọng đó, thì dùng giọng đầu danh sách và báo rõ.
   3. Lời đọc: điền sẵn từ `script[].voiceover` của gói đăng bài (nối các nhịp, cách nhau `[nghỉ 0.3s]`), sửa được. Dùng được thẻ `[nghỉ 1s]`, `[cười]`.
   4. "Tạo giọng đọc" → `POST /api/tts/generate-with-subtitles` (`format: "wav"`). Giữ file WAV trên thiết bị (IndexedDB, như clip nhập từ máy), nghe thử được.
   5. Giọng đọc bắt đầu ngay sau đoạn ảnh bìa (nếu có), không thì từ giây 0. Dài hơn video thì phần thừa bị cắt và có cảnh báo kèm số giây.

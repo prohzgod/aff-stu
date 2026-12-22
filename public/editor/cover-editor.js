@@ -171,7 +171,7 @@ export async function openCoverEditor(host, options) {
           h("div", { class: "row wrap" }, Object.entries(TEMPLATES).map(([name, t]) => h("button", { class: "btn small", type: "button", "data-template": name, onclick: () => applyTemplate(name) }, t.label))),
         ),
         h("label", { class: "check" }, priceToggle, price ? `Sticker giá (${price})` : "Sticker giá (sản phẩm chưa có giá)"),
-        h("label", { class: "check" }, logoToggle, logo ? "Logo" : "Logo (chưa có trong brand kit)"),
+        h("label", { class: "check" }, logoToggle, logo ? "Logo" : "Logo (chưa có trong cài đặt kênh)"),
         h("p", { class: "hint" }, "Kéo chữ, sticker và logo trực tiếp trên ảnh để đổi vị trí."),
         h("label", { class: "check" }, insert, "Chèn làm 0,2 giây đầu video (để chọn đúng frame này làm bìa khi đăng)"),
         h("div", { class: "row wrap" },

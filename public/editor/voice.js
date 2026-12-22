@@ -4,12 +4,13 @@
 
 import { segmentDuration } from "./timeline.js";
 import { linesFromText } from "./subtitles.js";
+import { SPEED, CLIP_VOLUME_LABELS } from "../lib/channel.js";
+
+export { SPEED, CLIP_VOLUME_LABELS };
 
 export const DEFAULT_VOICE_URL = "http://127.0.0.1:8001";
 // Âm lượng tiếng của clip khi có giọng đọc.
 export const CLIP_GAIN = { keep: 1, low: 0.25, off: 0 };
-export const CLIP_VOLUME_LABELS = { keep: "Giữ nguyên", low: "Nhỏ lại (25%)", off: "Tắt" };
-export const SPEED = { min: 0.8, max: 1.3 };
 const MAX_TEXT = 5000;
 const MAX_CUES = 400;
 

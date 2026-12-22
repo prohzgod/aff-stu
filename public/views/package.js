@@ -6,8 +6,8 @@ import { h, toast } from "/lib/dom.js";
 import { copyText } from "/lib/share.js";
 import { captionWithHashtags, scriptToText, packageToText } from "/lib/package-text.js";
 import { TEMPLATES, buildVideoPrompts } from "/lib/prompt-library.js";
+import { TONES } from "/lib/channel.js";
 
-const TONES = ["tự nhiên", "hài hước", "chuyên gia", "gấp gáp"];
 const list = (v) => (Array.isArray(v) ? v : []);
 
 async function copy(text) {
@@ -62,6 +62,14 @@ export function renderPackage(container, product, state, { onGenerated } = {}) {
   const button = h("button", { class: "btn primary", type: "button", "data-action": "generate", onclick: () => generate(false) }, "Tạo gói");
   const status = h("p", { class: "muted gen-note", hidden: true });
   const error = h("p", { class: "field-error", hidden: true });
+
+  // Tone và faceless điền sẵn theo cài đặt kênh, trừ khi người dùng đã kịp chọn. Không tải được thì dùng mặc định.
+  const touched = new Set();
+  for (const el of [tone, faceless]) el.addEventListener("change", () => touched.add(el));
+  const channelReady = api("/api/brandkit").then(({ brandkit }) => {
+    if (!touched.has(tone)) tone.value = brandkit.tone;
+    if (!touched.has(faceless)) faceless.checked = brandkit.faceless;
+  }).catch(() => {});
 
   const options = () => ({ tone: tone.value, notes: notes.value, faceless: faceless.checked });
 
@@ -150,6 +158,7 @@ export function renderPackage(container, product, state, { onGenerated } = {}) {
     button.textContent = "Đang tạo…";
     error.hidden = true;
     try {
+      await channelReady;
       const { package: pkg } = await api(`/api/products/${product.id}/generate`, {
         method: "POST",
         body: options(),

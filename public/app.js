@@ -10,6 +10,7 @@ import { makeZip } from "/lib/zip.js";
 import { packageToText, slug } from "/lib/package-text.js";
 import { shortName } from "/lib/prompt-library.js";
 import { renderPackage } from "/views/package.js";
+import { channelSection } from "/views/channel.js";
 
 const app = document.getElementById("app");
 let renderSeq = 0;
@@ -90,82 +91,7 @@ function viewSettings() {
     h("p", { class: "hint" }, "Sau khi cài, nhập lại token một lần trong app vừa cài."),
   );
   show(form, guide);
-  if (getToken()) brandSection().then((node) => { if (location.hash === "#/settings" && node) app.insertBefore(node, guide); });
-}
-
-// Thu ảnh logo về PNG cạnh dài tối đa 512px, để nằm gọn trong giới hạn 300KB của server.
-async function fileToPngDataUrl(file) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL("image/png");
-}
-
-async function brandSection() {
-  let brand;
-  try {
-    ({ brandkit: brand } = await api("/api/brandkit"));
-  } catch {
-    return null; // token sai hoặc mất mạng: trang cài đặt vẫn dùng được để nhập token
-  }
-  const handle = h("input", { id: "brand-handle", type: "text", maxlength: "40", placeholder: "@tenkenh", value: brand.handle, autocapitalize: "off", spellcheck: "false" });
-  const position = h("select", { id: "brand-position" },
-    [["tl", "Trên, bên trái"], ["tr", "Trên, bên phải"], ["bl", "Dưới, bên trái"], ["br", "Dưới, bên phải"]]
-      .map(([value, label]) => h("option", { value, selected: brand.position === value }, label)));
-  const enabled = h("input", { id: "brand-watermark", type: "checkbox", checked: brand.watermark });
-  const subtitleStyle = h("select", { id: "brand-subs" },
-    [["karaoke", "Karaoke (tô màu từ đang nói)"], ["box", "Hộp nền"], ["minimal", "Tối giản"]]
-      .map(([value, label]) => h("option", { value, selected: brand.subtitleStyle === value }, label)));
-  const logoFile = h("input", { id: "brand-logo", type: "file", accept: "image/*", hidden: true });
-  const preview = h("div", { class: "brand-logo" });
-  const message = h("p", { class: "field-error", hidden: true });
-  let logo = brand.logo;
-  const drawLogo = () => preview.replaceChildren(...(logo
-    ? [h("img", { src: logo, alt: "Logo" }), h("button", { class: "btn small", type: "button", onclick: () => { logo = null; drawLogo(); } }, "Bỏ logo")]
-    : [h("span", { class: "muted" }, "Chưa có logo: watermark sẽ là @tên kênh.")]));
-  drawLogo();
-  logoFile.addEventListener("change", async () => {
-    const file = logoFile.files[0];
-    logoFile.value = "";
-    if (!file) return;
-    try {
-      logo = await fileToPngDataUrl(file);
-      message.hidden = true;
-      drawLogo();
-    } catch {
-      message.textContent = "Không đọc được ảnh này.";
-      message.hidden = false;
-    }
-  });
-  const save = h("button", { class: "btn primary", type: "submit" }, "Lưu brand kit");
-  return h("form", { class: "card form brand", onsubmit: async (e) => {
-    e.preventDefault();
-    save.disabled = true;
-    try {
-      await api("/api/brandkit", { method: "PUT", body: { handle: handle.value, position: position.value, watermark: enabled.checked, logo, subtitleStyle: subtitleStyle.value } });
-      message.hidden = true;
-      toast("Đã lưu brand kit");
-    } catch (err) {
-      message.textContent = err.message;
-      message.hidden = false;
-    } finally {
-      save.disabled = false;
-    }
-  } },
-    h("h2", {}, "Brand kit"),
-    h("p", { class: "muted" }, "Dùng làm watermark khi dựng video. Lưu lâu dài, không bị xoá sau 7 ngày."),
-    h("div", { class: "field" }, h("label", { for: "brand-handle" }, "Tên kênh"), handle),
-    h("div", { class: "field" }, h("label", {}, "Logo"), preview, logoFile, h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: () => logoFile.click() }, "Chọn ảnh logo"))),
-    h("div", { class: "field" }, h("label", { for: "brand-position" }, "Vị trí watermark"), position),
-    h("label", { class: "check" }, enabled, "Chèn watermark vào video"),
-    h("div", { class: "field" }, h("label", { for: "brand-subs" }, "Kiểu phụ đề mặc định"), subtitleStyle),
-    message,
-    save,
-  );
+  if (getToken()) channelSection().then((node) => { if (location.hash === "#/settings" && node) app.insertBefore(node, guide); });
 }
 
 // ---------- danh sách ----------

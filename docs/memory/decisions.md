@@ -2,6 +2,13 @@
 
 Mới nhất ở trên. Mỗi mục: quyết định, lý do. Thứ đã có trong `docs/spec/` thì không chép lại ở đây.
 
+## 2026-12-22 · Cài đặt kênh dùng chung (phase 8.7)
+- **Chủ dự án yêu cầu** một chỗ đặt tên kênh, giọng đọc (có mock), tốc độ… áp cho mọi dự án. Người dựng hiểu "mock" là danh sách giọng mẫu nghe thử được mà không cần CIT.
+- **Mở rộng `/api/brandkit`** thay vì thêm endpoint: cùng một bộ dữ liệu, cùng vòng đời, bản đã lưu dùng tiếp được.
+- **Kế thừa theo nhóm (`custom`), không chép giá trị lúc tạo dự án:** nếu chép thì đổi cài đặt kênh sẽ không tới được dự án đã mở, trái ý "áp dụng cho mọi dự án".
+- **File nghe thử nằm trong repo** (25 file, khoảng 0,7MB), phát bằng `playbackRate` để nghe đúng tốc độ. Chỉ giọng có sẵn của CIT; giọng nhân bản là dữ liệu riêng nên không đưa vào.
+- **Tone, faceless, mô tả, hashtag áp ở server** khi sinh gói, nên chế độ thủ công cũng dùng.
+
 ## 2026-11-17 · Tích hợp CIT Voice Studio (phase 8.6)
 - **Chủ dự án yêu cầu** tích hợp CIT Voice Studio (TTS chạy local). Người dựng chọn đặt nó ở **trình dựng video** (lồng tiếng cho video faceless), vì đó là chỗ có tiếng; Studio không cần giọng nói. Cần chủ dự án xác nhận đây là cách dùng mong muốn.
 - **Trình duyệt gọi thẳng `127.0.0.1`,** không có endpoint proxy trên Pages: Worker trên Cloudflare không với tới máy của chủ dự án.

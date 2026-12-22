@@ -41,5 +41,9 @@
 - Khối "Lồng tiếng AI" trong trình dựng gọi CIT chạy local (`/health`, `/voices`, `/api/tts/generate-with-subtitles`); giọng đọc giữ trên thiết bị, trộn vào tiếng khi xem trước và khi xuất, chỉnh tiếng clip (giữ/nhỏ/tắt); phụ đề lấy từ mốc câu của CIT; `edit.json` lưu thiết lập; dựng hàng loạt dùng được giọng đọc đã tạo.
 - ✅ Trên laptop có CIT: lời thoại kịch bản → giọng đọc → video xuất có giọng đọc rõ, tiếng clip nhỏ lại, phụ đề khớp từng câu (lệch < 0,3s); CIT tắt thì báo rõ, không treo trình dựng.
 
+**Phase 8.7: Cài đặt kênh dùng chung (½ buổi, thêm ngày 22/12/2026)**
+- Mở rộng brand kit thành cài đặt kênh (`studio.md` mục 8.1): giọng đọc kèm mẫu nghe thử, tốc độ, tiếng clip, CTA, tone, faceless, mô tả kênh, hashtag; dự án mới và nhóm chưa sửa riêng tự theo cài đặt kênh.
+- ✅ Đặt một lần ở ⚙ → sản phẩm mới có đúng tone, hashtag, giọng, tốc độ, kiểu phụ đề, CTA; đổi cài đặt → dự án chưa sửa riêng đổi theo, dự án đã sửa giữ nguyên; nghe thử được khi CIT tắt.
+
 **Phase 9 (tuỳ chọn):** fade chuyển cảnh, nhạc nền, tách nền ảnh sản phẩm cho ảnh bìa.
 

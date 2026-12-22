@@ -2,7 +2,7 @@
 //   { caption?, hashtags?, pinnedComment? } → lưu phần người dùng sửa tay (giữ nguyên văn) + editedAt
 //   { raw }                                 → nội dung dán từ chat AI: đọc lỏng, chuẩn hoá, lưu với source "manual"
 import { json, isValidId, isExpired, retentionDays } from "../../../../lib/util.js";
-import { getProduct, getPackage, savePackage } from "../../../../lib/store.js";
+import { getProduct, getPackage, savePackage, getChannel } from "../../../../lib/store.js";
 import { parseLoose, normalize } from "../../../../lib/generate.js";
 
 const MAX_RAW = 200000;
@@ -33,7 +33,8 @@ export async function onRequestPut({ request, env, params }) {
     if (typeof body.raw !== "string") return bad("Không đọc được JSON trong nội dung đã dán");
     const parsed = parseLoose(body.raw);
     if (!parsed) return bad("Không đọc được JSON trong nội dung đã dán");
-    const pkg = { ...normalize(parsed, product), source: "manual", model: null, note: "Dán từ chat AI (chế độ thủ công)." };
+    const { hashtags: channelTags } = await getChannel(env.BUCKET);
+    const pkg = { ...normalize(parsed, product, { channelTags }), source: "manual", model: null, note: "Dán từ chat AI (chế độ thủ công)." };
     await savePackage(env.BUCKET, product, pkg);
     return json({ package: pkg });
   }

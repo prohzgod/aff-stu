@@ -77,6 +77,10 @@ function cleanVoiceover(v) {
   };
 }
 
+// Các nhóm đã sửa riêng trong dự án; nhóm không có ở đây thì theo cài đặt kênh. undefined → bản cũ, giữ nguyên là không có.
+const GROUPS = ["voice", "subs", "cta"];
+const cleanCustom = (v) => (v === undefined ? undefined : Array.isArray(v) ? GROUPS.filter((g) => v.includes(g)) : null);
+
 const notFound = () => json({ error: "Không tìm thấy sản phẩm" }, 404);
 
 async function loadProduct(env, id) {
@@ -106,10 +110,11 @@ export async function onRequestPut({ request, env, params }) {
   const overlays = cleanOverlays(body.overlays);
   const subtitles = cleanSubtitles(body.subtitles);
   const voiceover = cleanVoiceover(body.voiceover);
-  if (segments.includes(null) || !overlays || !subtitles || voiceover === null) return bad();
+  const custom = cleanCustom(body.custom);
+  if (segments.includes(null) || !overlays || !subtitles || voiceover === null || custom === null) return bad();
 
   if (!(await loadProduct(env, id))) return notFound();
-  const edit = { segments, useWatermark: body.useWatermark !== false, overlays, subtitles, ...(voiceover ? { voiceover } : {}), updatedAt: new Date().toISOString() };
+  const edit = { segments, useWatermark: body.useWatermark !== false, overlays, subtitles, ...(voiceover ? { voiceover } : {}), ...(custom ? { custom } : {}), updatedAt: new Date().toISOString() };
   await env.BUCKET.put(productKey(id, "edit.json"), JSON.stringify(edit), { httpMetadata: { contentType: "application/json; charset=utf-8" } });
   return json({ edit });
 }

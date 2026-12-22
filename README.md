@@ -47,7 +47,7 @@ npm test && npx wrangler pages deploy
 
 Ghi chú:
 
-- Hai rule lifecycle chỉ xoá `p/` (sản phẩm) và `i/` (chỉ mục). Thư mục `cfg/` dành cho brand kit sau này, không bị xoá.
+- Hai rule lifecycle chỉ xoá `p/` (sản phẩm) và `i/` (chỉ mục). Thư mục `cfg/` chứa cài đặt kênh, không bị xoá.
 - Rule chạy theo ngày nên có thể trễ vài giờ. App tự ẩn sản phẩm quá 7 ngày, không phụ thuộc rule.
 - Bật R2 có thể cần thêm phương thức thanh toán dù chỉ dùng mức miễn phí (10 GB, 1 triệu lượt ghi, 10 triệu lượt đọc mỗi tháng).
 

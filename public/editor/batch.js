@@ -4,7 +4,7 @@
 import { api } from "/lib/api.js";
 import { h, toast } from "/lib/dom.js";
 import { createWorker } from "./worker-client.js";
-import { readLocalProject, projectSummary, loadSources, buildJob } from "./project.js";
+import { readLocalProject, projectSummary, loadSources, buildJob, applyChannel } from "./project.js";
 import { toSrt, SUBTITLE_STYLES } from "./subtitles.js";
 
 const TRISTATE = [["", "Giữ như từng sản phẩm"], ["on", "Bật cho tất cả"], ["off", "Tắt cho tất cả"]];
@@ -111,7 +111,8 @@ export function renderBatch(container) {
       }
       const canRun = cap.video && cap.audio;
       for (const item of items) {
-        const project = readLocalProject(item.id);
+        const saved = readLocalProject(item.id);
+        const project = saved && applyChannel(saved, brand);
         const summary = project && projectSummary(project);
         const usable = Boolean(canRun && project && summary.problems.length === 0);
         const checkbox = h("input", { type: "checkbox", checked: usable, disabled: !usable, "aria-label": `Chọn ${item.title}` });

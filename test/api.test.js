@@ -12,6 +12,7 @@ import { onRequestGet as mediaHandler } from "../functions/media/[[path]].js";
 import { onRequestPost as generateHandler, onRequestGet as promptHandler } from "../functions/api/products/[id]/generate.js";
 import { onRequestPut as packageHandler } from "../functions/api/products/[id]/package.js";
 import { onRequestPut as uploadHandler } from "../functions/api/products/[id]/upload/[name].js";
+import { DEFAULT_CHANNEL } from "../public/lib/channel.js";
 import { onRequestGet as brandGet, onRequestPut as brandPut } from "../functions/api/brandkit.js";
 import { onRequestPost as transcribeHandler } from "../functions/api/transcribe.js";
 import { onRequestGet as editGet, onRequestPut as editPut } from "../functions/api/products/[id]/edit.js";
@@ -506,15 +507,15 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 const putBrand = (body) => brandPut(ctx("PUT", "/api/brandkit", { body: typeof body === "string" ? body : JSON.stringify(body), headers: { "Content-Type": "application/json" } }));
 
 test("brand kit: mặc định khi chưa lưu; lưu rồi đọc lại; nằm ở cfg/ (ngoài rule xoá 7 ngày)", async () => {
-  assert.deepEqual((await (await brandGet(ctx("GET", "/api/brandkit"))).json()).brandkit, { handle: "", position: "tl", watermark: true, logo: null, subtitleStyle: "karaoke" });
+  assert.deepEqual((await (await brandGet(ctx("GET", "/api/brandkit"))).json()).brandkit, DEFAULT_CHANNEL);
   const r = await putBrand({ handle: "  kenhcuatoi ", position: "br", watermark: true, logo: PNG, subtitleStyle: "box" });
   assert.equal(r.status, 200);
   const saved = (await r.json()).brandkit;
-  assert.deepEqual(saved, { handle: "@kenhcuatoi", position: "br", watermark: true, logo: PNG, subtitleStyle: "box" });
+  assert.deepEqual(saved, { ...DEFAULT_CHANNEL, handle: "@kenhcuatoi", position: "br", watermark: true, logo: PNG, subtitleStyle: "box" });
   assert.deepEqual((await (await brandGet(ctx("GET", "/api/brandkit"))).json()).brandkit, saved);
   assert.notEqual(await env.BUCKET.head("cfg/brandkit.json"), null);
   assert.equal((await putBrand({ handle: "", position: "tl", watermark: false, logo: null })).status, 200);
-  assert.deepEqual((await (await brandGet(ctx("GET", "/api/brandkit"))).json()).brandkit, { handle: "", position: "tl", watermark: false, logo: null, subtitleStyle: "karaoke" });
+  assert.deepEqual((await (await brandGet(ctx("GET", "/api/brandkit"))).json()).brandkit, { ...DEFAULT_CHANNEL, watermark: false });
 });
 
 test("brand kit: đầu vào sai bị từ chối, bản đã lưu giữ nguyên", async () => {
@@ -718,4 +719,30 @@ test("edit: giọng đọc sai kiểu bị từ chối; trường lạ bị bỏ
   const { edit } = await (await putEdit(id, { ...project(), voiceover: { ...voice(), blob: "dữ liệu", text: "a".repeat(9000) } })).json();
   assert.equal("blob" in edit.voiceover, false);
   assert.equal(edit.voiceover.text.length, 5000);
+});
+
+// ---------- phase 8.7: cài đặt kênh ----------
+
+const channelBody = (extra = {}) => ({ ...DEFAULT_CHANNEL, ...extra });
+
+test("cài đặt kênh: lưu đủ giọng, tốc độ, CTA, tone, hashtag; bản cũ thiếu trường thì lấy mặc định", async () => {
+  await env.BUCKET.put("cfg/brandkit.json", JSON.stringify({ handle: "@cu", position: "tl", watermark: true, logo: null }));
+  const old = (await (await brandGet(ctx("GET", "/api/brandkit"))).json()).brandkit;
+  assert.deepEqual(old, { ...DEFAULT_CHANNEL, handle: "@cu" });
+  const r = await putBrand(channelBody({ voiceId: "Trúc Ly", voiceSpeed: 1.15, clipVolume: "off", cta: "  ", tone: "hài hước", faceless: false, about: " Xưng tui ", hashtags: ["kenh", "#Kenh", "gia dụng"] }));
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).brandkit, channelBody({ voiceId: "Trúc Ly", voiceSpeed: 1.15, clipVolume: "off", tone: "hài hước", faceless: false, about: "Xưng tui", hashtags: ["#kenh", "#giadụng"] }));
+});
+
+test("cài đặt kênh: giá trị sai bị từ chối", async () => {
+  for (const bad of [{ voiceSpeed: 5 }, { voiceSpeed: "1" }, { voiceId: 3 }, { clipVolume: "to" }, { tone: "lạ" }, { faceless: "có" }, { cta: "x".repeat(61) }, { about: "x".repeat(501) }, { hashtags: "#a" }, { hashtags: [1] }]) {
+    assert.equal((await putBrand(channelBody(bad))).status, 400, JSON.stringify(bad).slice(0, 60));
+  }
+});
+
+test("edit: lưu các nhóm đã sửa riêng, bỏ tên lạ; sai kiểu bị từ chối", async () => {
+  const { id } = await (await post(cocoonText)).json();
+  assert.deepEqual((await (await putEdit(id, { ...project(), custom: ["cta", "lạ"] })).json()).edit.custom, ["cta"]);
+  assert.deepEqual((await (await putEdit(id, { ...project(), custom: [] })).json()).edit.custom, []);
+  assert.equal((await putEdit(id, { ...project(), custom: "cta" })).status, 400);
 });

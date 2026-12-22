@@ -302,3 +302,8 @@ button.chip { min-height: 44px; padding: 0 14px; font-size: 0.95rem; color: var(
 .ed-voice textarea { font-family: inherit; font-size: 0.95rem; }
 .ed-voice .voice-audio { width: 100%; margin-top: 8px; }
 .ed-voice input[type="range"] { flex: 1; min-width: 0; }
+
+/* Cài đặt kênh */
+.channel h3 { margin: 12px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 1rem; }
+.channel textarea { font-family: inherit; font-size: 0.95rem; }
+.channel input[type="range"] { flex: 1; min-width: 0; }

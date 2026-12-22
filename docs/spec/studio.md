@@ -68,14 +68,14 @@ Vertical 9:16 overhead close-up on {surface}, only hands visible. Step 1: the ha
 
 ## 8. UI (mobile-first, vanilla JS, không build step)
 
-**Route (hash):** `#/` danh sách · `#/p/{id}` chi tiết · `#/p/{id}/edit` hậu kỳ · `#/settings` token + brand kit.
+**Route (hash):** `#/` danh sách · `#/p/{id}` chi tiết · `#/p/{id}/edit` hậu kỳ · `#/settings` token + cài đặt kênh (mục 8.1).
 
 **Danh sách:** card gồm thumbnail, tiêu đề 2 dòng, giá, badge "Đã có gói"/"Chưa tạo gói", "còn N ngày". Nút ＋ mở dialog dán JSON (dùng trên điện thoại).
 
 **Chi tiết, thứ tự từ trên xuống:**
 1. Sản phẩm: tiêu đề, giá, giá gạch, % giảm, shop, đã bán, ★, link sàn, "tự xoá sau N ngày", nút Xoá.
 2. **Ảnh & video:** lưới ảnh có nhãn "Ảnh 1…", nút ⬇ từng ảnh; video player + ⬇ + **↗ Chia sẻ** (Web Share API với file → đẩy sang app TikTok/Flow trên mobile); **⬇ Tải tất cả .zip** (ảnh + video + `goi-dang-bai.txt` + `product.json`, nén trong trình duyệt).
-3. Tạo gói: chọn tone, ô ghi chú, công tắc faceless (mặc định bật), nút Tạo/Tạo lại; khu "Chế độ thủ công" (copy prompt / dán JSON). Lần đầu mở mà chưa có gói → tự gọi generate.
+3. Tạo gói: chọn tone, ô ghi chú, công tắc faceless (tone và faceless điền sẵn từ cài đặt kênh), nút Tạo/Tạo lại; khu "Chế độ thủ công" (copy prompt / dán JSON). Lần đầu mở mà chưa có gói → tự gọi generate.
 4. **Hook:** chip công thức, lời nói + chữ màn hình, 2 nút copy.
 5. **Chữ ảnh bìa:** chip bấm là copy.
 6. **Prompt Google Flow:** tab *AI đề xuất* | *Thư viện mẫu* (sửa nhân vật, bối cảnh, chọn hook làm lời thoại, lọc faceless). Mỗi prompt hiện Flow mode + ảnh nên đưa vào Ingredients + nút Copy.
@@ -86,6 +86,22 @@ Vertical 9:16 overhead close-up on {surface}, only hands visible. Step 1: the ha
 11. **Thanh dính đáy:** "Copy caption + hashtag" · "Copy cả gói".
 
 Toast xác nhận mọi thao tác copy/lưu. Copy fallback `execCommand` khi không có Clipboard API. Download fallback `window.open` nếu media chưa lưu được về R2.
+
+### 8.1 Cài đặt kênh (`#/settings`, thêm ngày 22/12/2026)
+Một bộ cài đặt dùng chung cho mọi dự án, lưu ở `cfg/brandkit.json` (không bị xoá sau 7 ngày, dùng chung mọi thiết bị).
+
+| Nhóm | Trường | Mặc định | Áp vào đâu |
+|---|---|---|---|
+| Kênh | Tên kênh, logo, vị trí watermark, bật/tắt watermark | trống, trên-trái, bật | Watermark của mọi video |
+| Giọng đọc | Giọng (`voiceId`), tốc độ 0,8–1,3 (`voiceSpeed`), tiếng của clip khi có giọng đọc (`clipVolume`) | giọng đầu của CIT, 1,0, nhỏ lại | Khối "Lồng tiếng AI" |
+| Video | Kiểu phụ đề, lời kêu gọi (`cta`, ≤ 60 ký tự) | karaoke, "Bấm giỏ hàng 🛒" | Trình dựng và dựng hàng loạt |
+| Nội dung | Tone, faceless, mô tả kênh (`about`, ≤ 500 ký tự), hashtag cố định (≤ 5) | tự nhiên, bật, trống, trống | Sinh gói đăng bài |
+
+- **Giọng mẫu:** danh sách 25 giọng VieNeu-TTS có sẵn trong app và mỗi giọng có một file nghe thử (`public/voices/*.mp3`, tạo bằng `scripts/make-voice-samples.mjs`), nên chọn và nghe thử được cả khi CIT không chạy hay đang mở trên điện thoại. Nghe thử theo đúng tốc độ đang chọn. Nút "Lấy giọng từ CIT" thêm các giọng riêng (nhân bản) trên máy đang chạy CIT; những giọng này nghe thử bằng cách gọi CIT. Không đưa giọng nhân bản vào repo.
+- **Mô tả kênh** chỉ để AI chọn giọng điệu, xưng hô; không được coi là dữ liệu sản phẩm (luật 6).
+- **Hashtag cố định** luôn đứng đầu danh sách hashtag của gói, tổng vẫn tối đa 8.
+- **Kế thừa trong trình dựng:** mỗi dự án có ba nhóm `voice`, `subs`, `cta`. Nhóm nào người dùng chưa sửa trong dự án thì luôn theo cài đặt kênh, kể cả khi cài đặt đổi sau đó. Sửa nhóm nào (hoặc đã tạo file giọng đọc) thì nhóm đó thành của riêng dự án. Nút "Dùng lại cài đặt kênh" trong trình dựng bỏ mọi chỗ sửa riêng. Dự án lưu trước ngày 22/12/2026 được coi là đã sửa cả ba nhóm.
+- Gói đăng bài đã tạo thì giữ nguyên; bấm "Tạo lại" để dùng cài đặt mới.
 
 **PWA:** manifest (icon 192/512, maskable), service worker network-first cho app shell, **không cache** `/api/*` và `/media/*`. Hướng dẫn "Thêm vào màn hình chính" trên iPhone.
 

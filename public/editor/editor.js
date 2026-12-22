@@ -19,6 +19,8 @@ import { loadFonts } from "./fonts.js";
 import { SUBTITLE_STYLES, wordsToLines, linesFromText, activeLine, toSrt, nudgeLine, splitLine, mergeLines, setLineText } from "./subtitles.js";
 import { putClip, getClip, deleteClip, pruneOldClips } from "./local-clips.js";
 import { createWorker } from "./worker-client.js";
+import { applyChannel, customGroups } from "./project.js";
+import { VOICES } from "/lib/channel.js";
 
 const IMAGE_SECONDS = 2;
 const seconds = (v) => `${v.toFixed(1)}s`;
@@ -32,6 +34,8 @@ export function renderEditor(container, product, pkg = null) {
   const sources = new Map(); // sourceId → { blob, url, el }  (el: <video> hoặc <img> dùng cho xem trước)
   let segments = [];
   let brand = { handle: "", position: "tl", watermark: true, logo: null };
+  let channel = null;  // cài đặt kênh; null khi chưa tải được
+  let custom = [];     // nhóm đã sửa riêng trong dự án này ("voice" | "subs" | "cta"); nhóm khác theo cài đặt kênh
   let logoImage = null, logoBlob = null;
   let useWatermark = true;
   let overlays = defaultOverlays(product, pkg);
@@ -68,6 +72,8 @@ export function renderEditor(container, product, pkg = null) {
   const subsBox = h("section", { class: "card ed-subs" });
   const voiceBox = h("section", { class: "card ed-voice" });
   const coverButton = h("button", { class: "btn", type: "button", "data-action": "open-cover", onclick: openCover }, "🖼 Tạo ảnh bìa");
+  const channelNote = h("p", { class: "hint ed-channel" });
+  const channelButton = h("button", { class: "btn small", type: "button", "data-action": "use-channel", onclick: resetToChannel }, "Dùng lại cài đặt kênh");
   const tiktokToggle = h("input", { id: "ed-tiktok", type: "checkbox" });
   tiktokToggle.addEventListener("change", () => { showTikTok = tiktokToggle.checked; if (!playing) drawCurrent(); });
 
@@ -88,7 +94,7 @@ export function renderEditor(container, product, pkg = null) {
 
   container.replaceChildren(
     h("a", { class: "back", href: `#/p/${product.id}` }, "‹ Về sản phẩm"),
-    h("section", { class: "card" }, h("h1", {}, "Dựng video"), h("p", { class: "muted" }, product.title), notice, drop),
+    h("section", { class: "card" }, h("h1", {}, "Dựng video"), h("p", { class: "muted" }, product.title), notice, drop, h("div", { class: "row wrap" }, channelNote, channelButton)),
     h("div", { class: "ed-main" },
       h("div", { class: "ed-left" },
         h("section", { class: "card ed-timeline" }, h("div", { class: "row" }, h("h2", {}, "Các đoạn"), h("span", { class: "push" }, syncLabel)), listEl, summary, problems),
@@ -114,7 +120,7 @@ export function renderEditor(container, product, pkg = null) {
   let loaded = false;      // chưa khôi phục xong thì không ghi đè gì
   let updatedAt = null;
   let syncTimer = null;
-  const snapshot = () => ({ segments, useWatermark, overlays, subtitles, voiceover });
+  const snapshot = () => ({ segments, useWatermark, overlays, subtitles, voiceover, custom });
   const saveLocal = (dirty) => {
     try { localStorage.setItem(storeKey, JSON.stringify({ ...snapshot(), updatedAt, dirty })); } catch { /* đầy bộ nhớ: bỏ qua */ }
   };
@@ -139,6 +145,35 @@ export function renderEditor(container, product, pkg = null) {
     clearTimeout(syncTimer);
     syncTimer = setTimeout(pushEdit, 1500);
   };
+
+  // ----- cài đặt kênh -----
+  const GROUP_LABELS = { voice: "giọng đọc", subs: "kiểu phụ đề", cta: "lời kêu gọi" };
+  function drawChannelNote() {
+    channelNote.replaceChildren(
+      !channel ? "Chưa tải được cài đặt kênh. " : custom.length ? `Sửa riêng trong dự án này: ${custom.map((g) => GROUP_LABELS[g]).join(", ")}. ` : "Giọng đọc, kiểu phụ đề và lời kêu gọi đang theo cài đặt kênh. ",
+      h("a", { href: "#/settings" }, "Mở cài đặt kênh"),
+    );
+    channelButton.hidden = !channel || custom.length === 0;
+  }
+  function markCustom(group) {
+    if (!custom.includes(group)) custom = [...custom, group];
+    drawChannelNote();
+  }
+  function followChannel() {
+    ({ overlays, subtitles, voiceover } = applyChannel({ overlays, subtitles, voiceover, custom }, channel));
+    drawChannelNote();
+    drawOverlayBox();
+    drawSubsBox();
+    drawVoiceBox();
+  }
+  function resetToChannel() {
+    custom = [];
+    followChannel();
+    clearResult();
+    persist();
+    if (!playing) drawCurrent();
+    toast(voiceover.sourceId ? "Đã theo cài đặt kênh. Bấm \"Tạo lại giọng đọc\" để đọc bằng giọng của kênh." : "Đã theo cài đặt kênh");
+  }
 
   function setSegments(next, { keepResult = false } = {}) {
     segments = next;
@@ -439,6 +474,7 @@ export function renderEditor(container, product, pkg = null) {
   // ----- chữ trên video -----
   function changeOverlay(kind, change) {
     overlays = { ...overlays, [kind]: { ...overlays[kind], ...change } };
+    if (kind === "cta" && "text" in change) markCustom("cta");
     clearResult();
     persist();
     if (!playing) drawCurrent();
@@ -512,7 +548,8 @@ export function renderEditor(container, product, pkg = null) {
     voiceBusy = true;
     drawVoiceBox();
     try {
-      const voiceId = cit.voices.some((v) => v.id === voiceover.voiceId) ? voiceover.voiceId : cit.voices[0].id;
+      const wanted = voiceover.voiceId;
+      const voiceId = cit.voices.some((v) => v.id === wanted) ? wanted : cit.voices[0].id;
       const out = await createVoiceClient(citUrl).synth({ text, voiceId, speed: voiceover.speed });
       if (out.blob.type !== "audio/wav") throw new Error("CIT Voice Studio trả về định dạng không phải WAV");
       const old = voiceover.sourceId;
@@ -520,9 +557,10 @@ export function renderEditor(container, product, pkg = null) {
       await putClip(product.id, sourceId, out.blob, "giong-doc.wav").catch(() => {});
       if (old) deleteClip(product.id, old).catch(() => {});
       setVoiceBlob(out.blob);
+      markCustom("voice"); // file đã đọc bằng giọng này rồi: đổi cài đặt kênh không làm nó đổi theo
       setVoiceover({ voiceId, sourceId, duration: out.duration, cues: out.cues, enabled: true });
       if (!subtitles.lines.length && out.cues.length) voiceSubtitles({ quiet: true });
-      toast("Đã tạo giọng đọc");
+      toast(wanted && wanted !== voiceId ? `CIT không có giọng "${wanted}", đã đọc bằng "${voiceId}"` : "Đã tạo giọng đọc");
     } catch (err) {
       toast(err.message);
       if (/kết nối|tải mô hình/.test(err.message)) { cit = { ...cit, state: "error", message: err.message }; }
@@ -557,15 +595,18 @@ export function renderEditor(container, product, pkg = null) {
     const urlBox = h("details", { class: "manual" }, h("summary", {}, "Địa chỉ CIT"),
       h("div", { class: "field" }, urlInput, h("p", { class: "hint" }, `Mặc định ${DEFAULT_VOICE_URL}. Chỉ dùng được CIT chạy trên chính máy này.`)));
 
-    const voices = cit.voices.length ? cit.voices : voiceover.voiceId ? [{ id: voiceover.voiceId, label: voiceover.voiceId }] : [];
-    const voiceSelect = h("select", { id: "voice-id", disabled: cit.state !== "ready" },
+    // Chưa kết nối CIT thì vẫn chọn được từ danh sách giọng có sẵn.
+    const known = cit.voices.length ? cit.voices : VOICES;
+    const voices = !voiceover.voiceId || known.some((v) => v.id === voiceover.voiceId) ? known
+      : [{ id: voiceover.voiceId, label: cit.voices.length ? `${voiceover.voiceId} (CIT không có giọng này)` : voiceover.voiceId }, ...known];
+    const voiceSelect = h("select", { id: "voice-id" },
       voices.map((v) => h("option", { value: v.id, selected: v.id === voiceover.voiceId }, v.label)));
-    voiceSelect.addEventListener("change", () => setVoiceover({ voiceId: voiceSelect.value }, { redraw: false }));
+    voiceSelect.addEventListener("change", () => { markCustom("voice"); setVoiceover({ voiceId: voiceSelect.value }, { redraw: false }); });
 
     const speedLabel = h("span", { class: "muted" }, `${voiceover.speed.toFixed(2)}x`);
     const speed = h("input", { id: "voice-speed", type: "range", min: String(SPEED.min), max: String(SPEED.max), step: "0.05", value: String(voiceover.speed) });
     speed.addEventListener("input", () => { speedLabel.textContent = `${Number(speed.value).toFixed(2)}x`; });
-    speed.addEventListener("change", () => setVoiceover({ speed: Number(speed.value) }, { redraw: false }));
+    speed.addEventListener("change", () => { markCustom("voice"); setVoiceover({ speed: Number(speed.value) }, { redraw: false }); });
 
     const text = h("textarea", { id: "voice-text", rows: "5", maxlength: "5000" }, voiceover.text);
     text.addEventListener("input", () => setVoiceover({ text: text.value }, { redraw: false }));
@@ -589,7 +630,7 @@ export function renderEditor(container, product, pkg = null) {
       on.addEventListener("change", () => setVoiceover({ enabled: on.checked }));
       const clipVol = h("select", { id: "voice-clip-volume" },
         Object.entries(CLIP_VOLUME_LABELS).map(([value, label]) => h("option", { value, selected: voiceover.clipVolume === value }, label)));
-      clipVol.addEventListener("change", () => setVoiceover({ clipVolume: clipVol.value }, { redraw: false }));
+      clipVol.addEventListener("change", () => { markCustom("voice"); setVoiceover({ clipVolume: clipVol.value }, { redraw: false }); });
       extra.push(
         h("div", { class: "gen-grid" },
           h("label", { class: "check" }, on, "Dùng giọng đọc trong video"),
@@ -623,7 +664,6 @@ export function renderEditor(container, product, pkg = null) {
   }
 
   // ----- phụ đề -----
-  let subsStyleChosen = false; // người dùng (hoặc bản lưu) đã chọn kiểu: không lấy mặc định từ brand kit nữa
   let subsBusy = false;
   let subsMessage = "";
   // "Chữ ký" của timeline lúc tạo phụ đề: đổi đoạn sau đó thì mốc thời gian có thể lệch.
@@ -684,7 +724,7 @@ export function renderEditor(container, product, pkg = null) {
     enabled.addEventListener("change", () => setSubtitles({ enabled: enabled.checked }, { keepMessage: true }));
     const style = h("select", { id: "subs-style" }, Object.entries(SUBTITLE_STYLES).map(([value, s]) => h("option", { value, selected: subtitles.style === value }, s.label)));
     style.addEventListener("change", () => {
-      subsStyleChosen = true;
+      markCustom("subs");
       // Chia lại dòng theo kiểu mới (karaoke dòng ngắn, hai kiểu kia dòng dài hơn); chữ đã sửa nằm trong từng từ nên không mất.
       setSubtitles({ style: style.value, lines: wordsToLines(subtitles.lines.flatMap((l) => l.words), style.value) });
     });
@@ -922,6 +962,7 @@ export function renderEditor(container, product, pkg = null) {
       syncLabel.textContent = "Đã đồng bộ";
     }
     updatedAt = saved?.updatedAt || null;
+    custom = customGroups(saved);
     for (const kind of ["hook", "price", "cta"]) {
       const o = saved?.overlays?.[kind];
       if (o && typeof o.enabled === "boolean" && typeof o.text === "string") overlays[kind] = { enabled: o.enabled, text: o.text.slice(0, 120) };
@@ -935,7 +976,6 @@ export function renderEditor(container, product, pkg = null) {
         sig: typeof savedSubs.sig === "string" ? savedSubs.sig : "",
         lines: savedSubs.lines.filter((l) => l && typeof l.text === "string" && Number.isFinite(l.start) && Number.isFinite(l.end) && Array.isArray(l.words)).slice(0, 400),
       };
-      subsStyleChosen = true;
     }
     if (saved?.voiceover) {
       voiceover = normalizeVoiceover(saved.voiceover);
@@ -967,13 +1007,13 @@ export function renderEditor(container, product, pkg = null) {
   async function loadBrand() {
     try {
       ({ brandkit: brand } = await api("/api/brandkit"));
+      channel = brand;
       if (brand.logo) {
         logoBlob = await (await fetch(brand.logo)).blob();
         logoImage = await createImageBitmap(logoBlob);
       }
     } catch { /* không có brand kit thì dựng không watermark */ }
     markRow.hidden = !(brand.watermark && (brand.handle || brand.logo));
-    if (!subsStyleChosen && Object.hasOwn(SUBTITLE_STYLES, brand.subtitleStyle)) { subtitles = { ...subtitles, style: brand.subtitleStyle }; drawSubsBox(); }
     if (!playing) drawCurrent();
   }
 
@@ -991,8 +1031,7 @@ export function renderEditor(container, product, pkg = null) {
     drawOverlayBox();
     drawSubsBox();
     await Promise.all([restore(), loadBrand(), loadFonts(document.fonts)]);
-    drawSubsBox();
-    drawVoiceBox();
+    followChannel(); // sau khi có cả bản lưu lẫn cài đặt kênh
     // Chỉ tự kết nối CIT khi đã từng dùng trên máy này (Chrome có thể hỏi quyền truy cập mạng cục bộ).
     if (readPref(VOICE_AUTO_KEY, "") || voiceover.sourceId) connectVoice();
     if (!playing) drawCurrent();

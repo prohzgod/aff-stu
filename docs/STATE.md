@@ -1,8 +1,17 @@
 # Trạng thái
 
-**Phase hiện tại:** 8.6 · Lồng tiếng AI (CIT Voice Studio), chen trước 8.5 theo yêu cầu chủ dự án. Phase 8.5 tạm dừng. Phase 1 đến 8 code xong, chờ chủ dự án deploy và kiểm trên thiết bị thật
-**Thiết kế:** docs/spec/hau-ky.md mục 9.12; docs/superpowers/specs/2026-11-16-hau-ky-design.md (đã duyệt)
-**Việc kế tiếp:** chủ dự án xác nhận cách tích hợp CIT (xem "Chờ chủ dự án kiểm (phase 8.6)"); sau đó quay lại phase 8.5 (nối `enhance.js` vào `render-worker.js`)
+**Phase hiện tại:** 8.7 · Cài đặt kênh dùng chung, code xong, chờ chủ dự án kiểm. Phase 8.6 (Lồng tiếng AI) code xong. Phase 8.5 tạm dừng. Phase 1 đến 8 code xong, chờ chủ dự án deploy và kiểm trên thiết bị thật
+**Thiết kế:** docs/spec/studio.md mục 8.1; docs/spec/hau-ky.md mục 9.12; docs/superpowers/specs/2026-11-16-hau-ky-design.md (đã duyệt)
+**Việc kế tiếp:** chủ dự án kiểm cài đặt kênh và cách tích hợp CIT (xem "Chờ chủ dự án kiểm" của phase 8.7 và 8.6); sau đó quay lại phase 8.5 (nối `enhance.js` vào `render-worker.js`)
+
+## Checklist phase 8.7
+- [x] Spec `studio.md` mục 8.1, phases, decisions
+- [x] `public/lib/channel.js` (mặc định, giọng mẫu, hashtag) và 25 file nghe thử `public/voices/` (`scripts/make-voice-samples.mjs`)
+- [x] `/api/brandkit` nhận các trường mới; sinh gói theo tone, faceless, mô tả, hashtag của kênh (có test)
+- [x] Trang ⚙ "Cài đặt kênh" với nghe thử giọng
+- [x] Trình dựng và dựng hàng loạt kế thừa theo nhóm; nút "Dùng lại cài đặt kênh" (có test)
+- [x] Kiểm thật trong Chrome: `scripts/channel-check.mjs`
+- [x] Commit (22/12/2026)
 
 ## Checklist phase 8.6
 - [x] Spec mục 9.12, phases, decisions
@@ -99,6 +108,19 @@ Ghi chú cho người làm tiếp: Chrome headless trên máy dev có WebGPU và
 (chưa có)
 
 ## Nghiệm thu gần nhất
+
+**2026-12-22 · Phase 8.7 (Cài đặt kênh) · trên máy dev Windows, server tạm như phase 8.6**
+
+Đã chạy:
+- Unit test: 248/251; ba test trượt là `zip.test.js` (máy không có `python3`), như trước.
+- `scripts/channel-check.mjs`: **14/14** trong Chrome headless: chặn CIT mà vẫn chọn và nghe thử được đúng tốc độ; lưu rồi tải lại còn đủ; sản phẩm mới nhận tone, faceless, hashtag; dự án mới nhận giọng, tốc độ, kiểu phụ đề, CTA; đổi cài đặt thì nhóm chưa sửa đổi theo, nhóm đã sửa giữ nguyên; dự án lưu trước phase này không bị đổi CTA và phụ đề.
+- `scripts/voice-check.mjs`: 16/16 với CIT thật. `scripts/ui-check.mjs`: 113 đạt, 2 trượt, đúng hai mục đã trượt ở phase 8.6 (Python; "Copy caption + hashtag dùng nội dung đã sửa").
+
+Tiêu chí ✅ của phase 8.7: **đạt trên máy dev**. Dựng hàng loạt theo cài đặt kênh mới kiểm bằng unit test của `applyChannel` và luồng xuất có sẵn trong ui-check. Mô tả kênh mới kiểm là có vào prompt, chưa gọi AI thật.
+
+**Chờ chủ dự án kiểm (phase 8.7):**
+1. Vào ⚙ → "Cài đặt kênh": nghe thử vài giọng, đặt tên kênh, giọng, tốc độ, hashtag, bấm lưu; mở một sản phẩm mới xem có đúng không.
+2. Xác nhận cách hiểu "có mock": giọng mẫu nghe thử được mà không cần mở CIT.
 
 **2026-11-17 · Phase 8.6 (Lồng tiếng AI, CIT Voice Studio 1.0.6) · trên máy dev Windows**
 

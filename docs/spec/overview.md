@@ -167,7 +167,7 @@ Mọi `/api/*`: header `Authorization: Bearer <APP_TOKEN>`. Middleware trả COR
 | PUT | `/api/products/:id/upload/:name` | `name` ∈ `final.mp4` (phase 5) `| cover.png` (phase 6) `| subs.srt` (phase 7). Body nhị phân; `final.mp4` ≤ 70MB và phải có chữ ký MP4. Cập nhật `hasFinal`. Trả `{ok, url, size}` |
 | GET/PUT | `/api/products/:id/edit` | Đọc/lưu `edit.json` (dự án hậu kỳ, để mở tiếp trên máy khác). Body `{segments, useWatermark, overlays, subtitles}`, tối đa 12 đoạn và 500KB; server chỉ giữ các trường đã biết và thêm `updatedAt`. GET trả `{edit}` hoặc `{edit: null}` |
 | POST | `/api/transcribe` | Body `audio/wav` 16kHz mono (30s ≈ 1MB) + query `?lang=vi&prompt=<tên SP, thương hiệu>`. Gọi Groq `whisper-large-v3` với `response_format=verbose_json`, `timestamp_granularities[]=word`. Sau đó (nếu có LLM) chuẩn hoá dấu câu, sửa tên thương hiệu **giữ nguyên timestamp**. Trả `{words:[{w,start,end}], segments:[{text,start,end}]}` |
-| GET/PUT | `/api/brandkit` | `{handle, position: tl|tr|bl|br, watermark, logo}`; logo là PNG nhúng dạng data URL, tối đa khoảng 300KB. Font, màu nhấn và style phụ đề thêm ở phase 6–7 |
+| GET/PUT | `/api/brandkit` | **Cài đặt kênh** (mục 8.1 của `studio.md`): `{handle, position: tl|tr|bl|br, watermark, logo, subtitleStyle, voiceId, voiceSpeed, clipVolume, cta, tone, faceless, about, hashtags}`; logo là PNG nhúng dạng data URL, tối đa khoảng 300KB. PUT thay cả bộ; trường nào không gửi thì về mặc định |
 | GET | `/media/p/{id}/{file}` | Không cần token. Hỗ trợ `Range` → 206 (iPhone cần để phát video), `ETag`, `Cache-Control: private, max-age=86400`. Chỉ chấp nhận regex `^p\/[a-z0-9]+\/[\w.-]+$` |
 
 Giới hạn cần nhớ: Workers free = 50 subrequest/lần gọi (12 ảnh + 2 video + LLM vẫn dư); ảnh ≤15MB, video ≤60MB.
